@@ -22,6 +22,8 @@ from flask_login import LoginManager, UserMixin, current_user, login_user, login
 from flask_migrate import Migrate
 from flask_bootstrap import Bootstrap5
 from flask_limiter import Limiter
+from flask_limiter.util import get_remote_address
+from werkzeug.middleware.proxy_fix import ProxyFix
 
 from emails import send_new_message_email
 
@@ -30,6 +32,8 @@ from dotenv import load_dotenv
 load_dotenv('.env')
 
 app = Flask(__name__)
+# 部署在 nginx 之后：让 request.remote_addr/scheme/host 反映真实客户端
+app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
 
 config_name = os.environ.get('FLASK_CONFIG', 'development')
 app.config.from_object(config[config_name])
@@ -42,10 +46,16 @@ moment = Moment(app)
 mail = Mail(app)
 migrate = Migrate(app, db)
 bootstrap = Bootstrap5(app)
+# 注意：app 只能作为关键字参数传入。位置传参会被当成 key_func，
+# 结果是 storage/app 全为 None，所有限流静默失效（历史遗留问题即此）。
 limiter = Limiter(
-    app,
-    default_limits=["200 per day", "50 per hour"],
-    storage_uri="memory://"
+    app=app,
+    key_func=get_remote_address,
+    # 全站兜底阈值，仅用于拦截粗暴刷量；调高避免误伤真人访客与搜索引擎爬虫
+    default_limits=["5000 per day", "2000 per hour"],
+    storage_uri="memory://",
+    # 静态资源由 Flask 直接提供（nginx 未接管 /static/），不占用限流配额
+    default_limits_exempt_when=lambda: request.endpoint == "static"
 )
 
 login_manager = LoginManager(app)
@@ -428,11 +438,11 @@ def add_product():
     return render_template('add_product.html', form=form)
 
 
-@app.route('/delete_product/<int:product_id>', methods=['GET', 'POST'])  # 删除产品
+@app.route('/delete_product/<int:product_id>', methods=['POST'])  # 删除产品
 @login_required
 @limiter.exempt()
 def delete_product(product_id):
-    product = Product.query.get(product_id)
+    product = db.get_or_404(Product, product_id)
     db.session.delete(product)
     db.session.commit()
     flash('删除成功.', 'success')
@@ -456,8 +466,9 @@ def get_image(filename):
 
 
 @app.route('/admin/login', methods=['GET', 'POST'])  # 登录
-@limiter.limit("5 per minute")  # 每分钟最多5次请求
-@limiter.limit("3 per 5 minutes")  # 每5分钟最多3次请求
+# 只对 POST 计数：否则管理员打开登录页也消耗配额，会被自己锁住
+@limiter.limit("5 per minute", methods=["POST"])
+@limiter.limit("10 per 5 minutes", methods=["POST"])
 def login():
     if current_user.is_authenticated:
         return redirect(url_for('admin'))
@@ -533,7 +544,8 @@ def change_about_us():
     return render_template('change_about_us.html', form=form, change_about_us=change_about_us)
 
 
-@app.route('/admin/message', methods=['GET', 'POST'])
+@app.route('/admin/message', methods=['GET'])
+@login_required
 def message():
     page = request.args.get('page', 1, type=int)
     pagination = Message.query.order_by(Message.timestamp.desc()).paginate(page=page, per_page=current_app.config[
@@ -542,10 +554,10 @@ def message():
     return render_template('message.html', messages=messages, pagination=pagination)
 
 
-@app.route('/delete_message/<int:message_id>', methods=['GET', 'POST'])
+@app.route('/delete_message/<int:message_id>', methods=['POST'])
 @login_required
 def delete_message(message_id):
-    message = Message.query.get(message_id)
+    message = db.get_or_404(Message, message_id)
     db.session.delete(message)
     db.session.commit()
     flash('删除成功.', 'success')
@@ -553,10 +565,11 @@ def delete_message(message_id):
 
 
 @app.route('/admin/change_password', methods=['GET', 'POST'])
+@login_required
 def change_password():
     form = ChangePasswordForm()
     if form.validate_on_submit():
-        admin = Admin.query.get(current_user.id)
+        admin = db.session.get(Admin, current_user.id)
         if admin.validate_password(form.current_password.data):
             admin.set_password(form.new_password.data)
             db.session.commit()
