@@ -32,12 +32,14 @@
                             class="sr-only"></span></a>
                 </li>
                 <li class="nav-item dropdown">
-                    <a class="nav-link dropdown-toggle {% block nav_products %}{% endblock %}" href="#" role="button" data-bs-toggle="dropdown"
+                    <a class="nav-link dropdown-toggle {% block nav_products %}{% endblock %}" href="#" role="button"
+                       data-bs-toggle="dropdown"
                        aria-expanded="false">
                         PRODUCTS
                     </a>
                     <ul class="dropdown-menu">
-                        <li><a href="{{ url_for('category', category_id=0) }}" class="dropdown-item">All Products</a></li>
+                        <li><a href="{{ url_for('category', category_id=0) }}" class="dropdown-item">All Products</a>
+                        </li>
                         <li>
                             <hr class="dropdown-divider">
                         </li>
@@ -91,12 +93,9 @@
             <p class="lh-lg">
                 {{ websiteinfo.quick_information | safe }}
             </p>
-{#            <span class="ms-5 me-3 fs-1"><a href="https://www.instagram.com/hanyunmold2010/"#}
-{#                                            class="instagram-icon" target="_blank"><i#}
-{#                    class="fa-brands fa-instagram"></i></a></span>#}
-{#            <span class="mx-3 fs-1"><a href="https://www.linkedin.com/in/karen-wen-a253b9329"#}
-{#                                       class="linkedin-icon" target="_blank"><i#}
-{#                    class="fa-brands fa-linkedin"></i></a></span>#}
+            {#            <span class="mx-3 fs-1"><a href="https://www.linkedin.com/in/karen-wen-a253b9329"#}
+            {#                                       class="linkedin-icon" target="_blank"><i#}
+            {#                    class="fa-brands fa-linkedin"></i></a></span>#}
         </div>
         <div class="col-md-4">
             <h4>Need more info? Write Us. </h4>
@@ -126,9 +125,17 @@
                 <span>Company Name: {{ websiteinfo.company_name }}<br></span>
                 <span>Add: {{ websiteinfo.company_address }}<br></span>
                 <span>Email: {{ websiteinfo.company_email }}<br></span>
-                <span>Skype: <br></span>
+                {#                <span>Skype: <br></span>#}
+                <span>www.hmbmold.com | All Right Reserved</span>
             </p>
-            <p>www.hmbmold.com | All Right Reserved</p>
+            <p>
+                                <span class="ms-5 me-3 fs-1"><a href="https://www.instagram.com/hmbmold"
+                                                class="instagram-icon" target="_blank"><i
+                        class="fa-brands fa-instagram"></i></a></span>
+                <img src="{{ url_for('static', filename='img/qrcode.png') }}" alt="QR Code" width="100" height="100">
+
+            </p>
+
         </div>
     </div>
 {% endblock %}
