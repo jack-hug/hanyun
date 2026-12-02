@@ -77,9 +77,15 @@ def random_filename(filename):  # 图片随机命名
 
 def save_uploaded_files(request_files, product):  # 封装上传图片函数
     photos = []
+    limit = current_app.config['HY_MAX_PHOTO_SIZE']
     for f in request_files.getlist('photos'):
-        if f.content_length > current_app.config['MAX_CONTENT_LENGTH']:
+        if not f or not f.filename:
+            continue
+        if f.content_length is not None and f.content_length > limit:
             flash(f'文件 {f.filename} 过大，上传的文件大小不能超过3MB')
+            continue
+        if not allowed_file(f.filename):
+            flash(f'文件 {f.filename} 类型不支持，仅允许 png/jpg/jpeg/gif')
             continue
         filename = random_filename(f.filename)
         f.save(os.path.join(current_app.config['HY_UPLOAD_PATH'], filename))
@@ -395,6 +401,10 @@ def edit_product(product_id):
 @limiter.exempt()
 def upload():
     f = request.files.get('upload')
+    if f is None or not f.filename:
+        return upload_fail(message='No file uploaded!')
+    if f.content_length is not None and f.content_length > current_app.config['HY_MAX_PHOTO_SIZE']:
+        return upload_fail(message='File too large (max 3MB)!')
     if not allowed_file(f.filename):
         return upload_fail(message='File type not allowed!')
     filename = random_filename(f.filename)

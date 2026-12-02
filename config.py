@@ -20,7 +20,10 @@ class BaseConfig:
         os.mkdir(HY_UPLOAD_PATH)
 
     SECRET_KEY = os.getenv('SECRET_KEY', 'dev-secret-key-123456')
-    MAX_CONTENT_LENGTH = 3 * 1024 * 1024
+    # 单次请求总上限（多图上传时按总和计算，须大于单张限制）
+    MAX_CONTENT_LENGTH = 20 * 1024 * 1024
+    # 单张图片上限：后端校验与前端提示统一以此为准
+    HY_MAX_PHOTO_SIZE = 3 * 1024 * 1024
 
     MAIL_SERVER = os.getenv('MAIL_SERVER')
     MAIL_USE_SSL = True
