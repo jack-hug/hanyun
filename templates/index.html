@@ -6,12 +6,12 @@
 {% endblock %}
 
 {% set category_images = {
-    1: 'hot-sale001.png',
-    2: 'hot-sale002.png',
-    3: 'hot-sale003.png',
-    4: 'hot-sale004.png',
-    5: 'hot-sale005.png',
-    6: 'hot-sale006.png'
+    1: 'hot-sale001.webp',
+    2: 'hot-sale002.webp',
+    3: 'hot-sale003.webp',
+    4: 'hot-sale004.webp',
+    5: 'hot-sale005.webp',
+    6: 'hot-sale006.webp'
 } %}
 
 
@@ -31,16 +31,16 @@
             </div>
             <div class="carousel-inner">
                 <div class="carousel-item active">
-                    <img src="{{ url_for('static', filename='img/banner04.png') }}" class="d-block w-100" alt="...">
+                    <img src="{{ url_for('static', filename='img/banner04.webp') }}" class="d-block w-100" alt="...">
                 </div>
                 <div class="carousel-item">
-                    <img src="{{ url_for('static', filename='img/banner01.png') }}" class="d-block w-100" alt="...">
+                    <img src="{{ url_for('static', filename='img/banner01.webp') }}" class="d-block w-100" alt="...">
                 </div>
                 <div class="carousel-item">
-                    <img src="{{ url_for('static', filename='img/banner02.png') }}" class="d-block w-100" alt="...">
+                    <img src="{{ url_for('static', filename='img/banner02.webp') }}" class="d-block w-100" alt="...">
                 </div>
                 <div class="carousel-item">
-                    <img src="{{ url_for('static', filename='img/banner03.png') }}" class="d-block w-100" alt="...">
+                    <img src="{{ url_for('static', filename='img/banner03.webp') }}" class="d-block w-100" alt="...">
                 </div>
             </div>
             <button class="carousel-control-prev" type="button" data-bs-target="#carouselIndicators"
@@ -63,7 +63,7 @@
                 <!-- 图片 1 -->
                 <div class="col-md-4 col-sm-6 col-12">
                     <div class="image-card">
-                        <img src="{{ url_for('static', filename='img/mold-design.jpg') }}" alt="Mold Design"
+                        <img src="{{ url_for('static', filename='img/mold-design.webp') }}" alt="Mold Design"
                              class="img-fluid">
                         <div class="overlay">
                             <p>Mold Design</p>
@@ -73,7 +73,7 @@
                 <!-- 图片 2 -->
                 <div class="col-md-4 col-sm-6 col-12">
                     <div class="image-card">
-                        <img src="{{ url_for('static', filename='img/mold-marking.jpg') }}" alt="Mold Making"
+                        <img src="{{ url_for('static', filename='img/mold-marking.webp') }}" alt="Mold Making"
                              class="img-fluid">
                         <div class="overlay">
                             <p>Mold Making</p>
@@ -83,7 +83,7 @@
                 <!-- 图片 3 -->
                 <div class="col-md-4 col-sm-6 col-12">
                     <div class="image-card">
-                        <img src="{{ url_for('static', filename='img/molding.jpg') }}" alt="Molding" class="img-fluid">
+                        <img src="{{ url_for('static', filename='img/molding.webp') }}" alt="Molding" class="img-fluid">
                         <div class="overlay">
                             <p>Molding</p>
                         </div>
@@ -98,7 +98,7 @@
         <div class="container-fluid">
             <div class="row g-2">
                 <div class="col-md-4 g-0">
-                    <img alt="about-us" src="{{ url_for('static', filename='img/about_us_image.jpg') }}"
+                    <img alt="about-us" src="{{ url_for('static', filename='img/about_us_image.webp') }}"
                          class="image-fluid w-100">
                 </div>
                 <div class="col-md-8 g-0 index-container-style d-flex align-items-center">
@@ -131,7 +131,7 @@
                                 <h3 class="main-title d-inline-block align-middle mb-0">{{ category.name }}</h3>
                             </div>
                             <div class="product-img-wrapper">
-                                <img src="{{ url_for('static', filename='img/' ~ category_images.get(category.id, 'default.png')) }}"
+                                <img src="{{ url_for('static', filename='img/' ~ category_images.get(category.id, 'default.webp')) }}"
                                      alt="{{ category.name }}">
                             </div>
                         </a>
@@ -158,7 +158,7 @@
                     <div class="card h-100 text-center border rounded-3 card-overlap">
                         <div class="img-overlap-wrap">
                             <!-- rounded-circle Bootstrap原生圆形类，控制圆形 -->
-                            <img src="{{ url_for('static', filename='img/rounded-image01.jpg') }}"
+                            <img src="{{ url_for('static', filename='img/rounded-image01.webp') }}"
                                  alt="Liquid Silicone Rubber Injection Molding"
                                  class="img-fluid rounded-circle"
                                  style="max-height:140px; object-fit:cover;">
@@ -182,7 +182,7 @@
                 <div class="col-12 col-md-6 col-lg-4">
                     <div class="card h-100 text-center border rounded-3 card-overlap">
                         <div class="img-overlap-wrap">
-                            <img src="{{ url_for('static', filename='img/rounded-image02.jpg') }}"
+                            <img src="{{ url_for('static', filename='img/rounded-image02.webp') }}"
                                  alt="Silicone Rubber Compression Molding"
                                  class="img-fluid rounded-circle"
                                  style="max-height:140px; object-fit:cover;">
@@ -206,7 +206,7 @@
                 <div class="col-12 col-md-6 col-lg-4">
                     <div class="card h-100 text-center border rounded-3 card-overlap">
                         <div class="img-overlap-wrap">
-                            <img src="{{ url_for('static', filename='img/rounded-image03.jpg') }}"
+                            <img src="{{ url_for('static', filename='img/rounded-image03.webp') }}"
                                  alt="Liquid Silicone Rubber Overmolding"
                                  class="img-fluid rounded-circle"
                                  style="max-height:140px; object-fit:cover;">

@@ -13,7 +13,7 @@
 
 {% block content %}
     <div class="section bg-secondary custom-container">
-        <img src="{{ url_for('static', filename='img/category-image.png') }}" alt="background-image" class="img-fluid">
+        <img src="{{ url_for('static', filename='img/category-image.webp') }}" alt="background-image" class="img-fluid">
     </div>
     <section class="text-center bg-light">
         <div class="container">
@@ -70,7 +70,7 @@
                                                          alt="{{ product.name }}" style="width: 220px;height: auto;">
                                                 {% else %}
                                                     <img class="card-img-top"
-                                                         src="{{ url_for('static', filename='img/no_product.jpg') }}"
+                                                         src="{{ url_for('static', filename='img/no_product.webp') }}"
                                                          alt="Card image cap">
                                                 {% endif %}
                                             </a>
