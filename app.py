@@ -1,3 +1,4 @@
+import mimetypes
 import os
 import shutil
 import uuid
@@ -30,6 +31,10 @@ from emails import send_new_message_email
 from dotenv import load_dotenv
 
 load_dotenv('.env')
+
+# Python 的 mimetypes 不认识 .webp（3.9 / 3.12 均为 None），
+# 不注册的话静态图片会以 application/octet-stream 返回
+mimetypes.add_type('image/webp', '.webp')
 
 app = Flask(__name__)
 # 部署在 nginx 之后：让 request.remote_addr/scheme/host 反映真实客户端
