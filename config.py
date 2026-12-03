@@ -3,6 +3,9 @@ import sys
 
 basedir = os.path.abspath(os.path.dirname(__file__))
 
+# 允许上传的图片类型：表单校验与后端落盘共用这一份，避免两处白名单漂移
+PHOTO_EXTENSIONS = ('png', 'jpg', 'jpeg', 'gif', 'webp')
+
 WIN = sys.platform.startswith('win')
 if WIN:
     prefix = 'sqlite:///'
@@ -40,7 +43,7 @@ class BaseConfig:
     CKEDITOR_HEIGHT = 200
     CKEDITOR_FILE_UPLOADER = 'upload'  # ckeditor上传图片的函数
 
-    ALLOWED_EXTENSIONS = {'png', 'jpg', 'jpeg', 'gif'}
+    ALLOWED_EXTENSIONS = set(PHOTO_EXTENSIONS)
 class DevelopmentConfig(BaseConfig):
     WTF_CSRF_ENABLED = True
     SQLALCHEMY_DATABASE_URI = prefix + os.path.join(basedir, 'data-dev.db')

@@ -43,12 +43,23 @@
                         </div>
                         <div class="mb-3">
                             {{ form.photos.label(class="form-label") }}
-                            {{ form.photos(class="form-control", multiple=True, onchange="validateFiles(this)") }}
+                            {{ form.photos(class="form-control", multiple=True, onchange="validateFiles(this)", accept=".png,.jpg,.jpeg,.gif,.webp") }}
                         </div>
                         <div class="mb-3">
                             {{ form.submit(class="btn btn-primary btn-md") }}
                             <a type="submit" class="btn btn-secondary btn-md" href="{{ url_for('admin') }}">Cancel</a>
                         </div>
+                        {% if form.errors %}
+                            <div class="alert alert-danger mt-3">
+                                <ul class="mb-0">
+                                    {% for field, errors in form.errors.items() %}
+                                        {% for error in errors %}
+                                            <li>{{ error }}</li>
+                                        {% endfor %}
+                                    {% endfor %}
+                                </ul>
+                            </div>
+                        {% endif %}
                     </form>
                     {{ ckeditor.config(name='content') }}
                     <div class="row">

@@ -11,7 +11,7 @@ from flask_sqlalchemy import SQLAlchemy
 from flask_wtf import FlaskForm
 from flask_wtf.file import FileField, FileAllowed
 
-from config import config
+from config import config, PHOTO_EXTENSIONS
 from wtforms import StringField, PasswordField, BooleanField, SubmitField, TextAreaField, SelectField
 from wtforms.validators import DataRequired, Length, EqualTo, ValidationError
 from flask_wtf.csrf import CSRFProtect
@@ -90,7 +90,7 @@ def save_uploaded_files(request_files, product):  # 封装上传图片函数
             flash(f'文件 {f.filename} 过大，上传的文件大小不能超过3MB')
             continue
         if not allowed_file(f.filename):
-            flash(f'文件 {f.filename} 类型不支持，仅允许 png/jpg/jpeg/gif')
+            flash(f'文件 {f.filename} 类型不支持，仅允许 ' + '/'.join(PHOTO_EXTENSIONS))
             continue
         filename = random_filename(f.filename)
         f.save(os.path.join(current_app.config['HY_UPLOAD_PATH'], filename))
@@ -198,7 +198,9 @@ class EditProductForm(FlaskForm):
     level = StringField('Level', validators=[Length(0, 200)])
     oem = StringField('OEM/ODM', validators=[Length(0, 200)])
     content = CKEditorField('Content')
-    photos = FileField('Product Photo:', validators=[FileAllowed(['jpg', 'png', 'gif'], '只能上传图片')])
+    photos = FileField('Product Photo:',
+                       validators=[FileAllowed(list(PHOTO_EXTENSIONS),
+                                               '仅支持 ' + '/'.join(PHOTO_EXTENSIONS))])
     submit = SubmitField('Submit')
 
 
@@ -210,7 +212,9 @@ class AddProductForm(FlaskForm):
     level = StringField('Level', validators=[Length(0, 200)], default='High Quality')
     oem = StringField('OEM/ODM', validators=[Length(0, 200)], default='Welcome')
     content = CKEditorField('Content')
-    photos = FileField('Product Photo:', validators=[FileAllowed(['jpg', 'png', 'gif'], '只能上传图片')])
+    photos = FileField('Product Photo:',
+                       validators=[FileAllowed(list(PHOTO_EXTENSIONS),
+                                               '仅支持 ' + '/'.join(PHOTO_EXTENSIONS))])
     submit = SubmitField('Submit')
 
 
