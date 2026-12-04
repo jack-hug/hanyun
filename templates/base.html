@@ -97,6 +97,9 @@
             <hr>
             <form method="post" action="{{ url_for('contact') }}">
                 {{ messageform.hidden_tag() }}
+                <div style="display:none" aria-hidden="true">
+                    {{ messageform.website(tabindex="-1", autocomplete="off") }}
+                </div>
                 <div class="row">
                     <div class="col-md-6 col-sm-6 py-2">
                         {{ messageform.name(class="form-control", placeholder="Your Name") }}

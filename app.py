@@ -1,5 +1,6 @@
 import mimetypes
 import os
+import re
 import shutil
 import uuid
 from datetime import datetime
@@ -237,7 +238,22 @@ class MessageForm(FlaskForm):
     name = StringField('Name', validators=[DataRequired(), Length(1, 20)])
     email = StringField('Email', validators=[DataRequired(), Length(1, 50)])
     content = TextAreaField('Content', validators=[DataRequired(), Length(1, 800)])
+    # 蜜罐字段：模板里隐藏，正常用户看不到也不会填，机器人会自动填充
+    website = StringField('Website')
     submit = SubmitField('Submit')
+
+
+# 留言正文里出现链接或域名即判为推广垃圾（线上 10,057 条留言中 91% 带链接）
+_SPAM_URL_RE = re.compile(
+    r'(https?://|www\.|\b[a-z0-9-]+\.(?:com|net|org|ru|cn|site|xyz|top|info|biz|pl|io|co)\b)',
+    re.IGNORECASE)
+
+
+def looks_like_spam(form):
+    """蜜罐被填、或正文含链接/域名 → 判定为垃圾留言。"""
+    if (form.website.data or '').strip():
+        return True
+    return bool(_SPAM_URL_RE.search(form.content.data or ''))
 
 
 class ChangePasswordForm(FlaskForm):
@@ -290,9 +306,14 @@ def index():
     products = Product.query.order_by(Product.id.asc()).limit(8).all()
     messageform = MessageForm()
     if messageform.validate_on_submit():
-        message = Message(name=messageform.name.data, email=messageform.email.data, content=messageform.content.data)
-        db.session.add(message)
-        db.session.commit()
+        # 垃圾留言：对外仍提示成功，但不写入，避免告诉机器人判定规则
+        if looks_like_spam(messageform):
+            flash('Message sent successfully!We will reply to you as soon as possible!', 'success')
+        else:
+            message = Message(name=messageform.name.data, email=messageform.email.data,
+                              content=messageform.content.data)
+            db.session.add(message)
+            db.session.commit()
         flash('Message sent successfully!We will reply to you as soon as possible!', 'success')
 
         # send_new_message_email(messageform.email.data, messageform.content.data)
@@ -317,9 +338,14 @@ def company():
 def contact():
     messageform = MessageForm()
     if messageform.validate_on_submit():
-        message = Message(name=messageform.name.data, email=messageform.email.data, content=messageform.content.data)
-        db.session.add(message)
-        db.session.commit()
+        # 垃圾留言：对外仍提示成功，但不写入，避免告诉机器人判定规则
+        if looks_like_spam(messageform):
+            flash('Message sent successfully!We will reply to you as soon as possible!', 'success')
+        else:
+            message = Message(name=messageform.name.data, email=messageform.email.data,
+                              content=messageform.content.data)
+            db.session.add(message)
+            db.session.commit()
         flash('Message sent successfully!We will reply to you as soon as possible!', 'success')
 
         # send_new_message_email(messageform.email.data, messageform.content.data)  暂停发邮件功能
