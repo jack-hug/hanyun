@@ -389,6 +389,8 @@ def contact():
 def product(product_id):
     product = Product.query.get(product_id)
     recommends_products = Product.query.filter(Product.id != product_id).all()
+    product.clicks += 1
+    db.session.commit()
     return render_template('product.html', product=product, recommends_products=recommends_products)
 
 
