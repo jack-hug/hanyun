@@ -7,7 +7,7 @@ from datetime import datetime, date, timedelta
 
 import click
 from faker import Faker
-from flask import Flask, render_template, redirect, url_for, current_app, flash, request, send_from_directory
+from flask import Flask, render_template, redirect, url_for, current_app, flash, request, send_from_directory, abort
 from flask_sqlalchemy import SQLAlchemy
 from sqlalchemy.exc import OperationalError
 from flask_wtf import FlaskForm
@@ -519,7 +519,7 @@ def get_image(filename):
 @limiter.limit("10 per 5 minutes", methods=["POST"])
 def login():
     if current_user.is_authenticated:
-        return redirect(url_for('admin'))
+        return redirect(url_for('dashboard'))
     form = LoginForm()
     if form.validate_on_submit():
         username = form.username.data
@@ -531,7 +531,7 @@ def login():
             return redirect(url_for('login'))
         login_user(admin, remember)
         flash('欢迎回来.', 'success')
-        return redirect(url_for('admin'))
+        return redirect(url_for('dashboard'))
     return render_template('login.html', form=form)
 
 
@@ -753,6 +753,42 @@ def dashboard():
         traffic_updated=cur.updated_at if cur else None,
         has_traffic=cur is not None,
     )
+
+
+PENDING_META = {
+    'no_photo': {
+        'title': '产品缺少图片',
+        'desc': '以下产品尚未上传任何图片，前台会显示默认占位图。',
+    },
+    'no_content': {
+        'title': '产品缺少描述',
+        'desc': '以下产品的详细描述为空，建议补充产品参数与工艺说明。',
+    },
+    'zero_click': {
+        'title': '从未被点击',
+        'desc': '以下产品的点击量为 0 或尚未记录，可检查标题、图片与分类曝光。',
+    },
+}
+
+
+@app.route('/admin/dashboard/pending/<kind>')
+@login_required
+def pending(kind):
+    """待处理明细：按类别列出具体产品，供后台逐个编辑。"""
+    meta = PENDING_META.get(kind)
+    if meta is None:
+        abort(404)
+    if kind == 'no_photo':
+        query = Product.query.filter(~Product.photos.any())
+    elif kind == 'no_content':
+        query = Product.query.filter(
+            Product.content.is_(None) | (Product.content == ''))
+    else:
+        query = Product.query.filter(
+            Product.clicks.is_(None) | (Product.clicks == 0))
+    products = query.order_by(Product.id.desc()).all()
+    return render_template('pending.html', meta=meta, kind=kind,
+                           products=products, total=len(products))
 
 
 @app.route('/admin/message', methods=['GET'])
