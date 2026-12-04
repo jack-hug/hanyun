@@ -188,6 +188,65 @@
     transition: 1s ease;
 }
 
+/* ---------- 产品列表卡片（products.html）----------
+   原来图片写死 width:220px，而列宽会随断点变化，配合 .light-move 的
+   overflow:hidden 会把图片右侧裁掉（1280 裁 32px、992 裁 66px、768 裁一半）。
+   改为图片区固定 1:1 自适应列宽，卡片等高，标题统一两行 → 任意断点下
+   缩略图、卡片底边、标题全部对齐。 */
+.product-card-item {
+    /* 不能写 height:100%：卡片自身有 my-3 外边距，100% 会把这段外边距
+       也算进高度，导致图片与标题之间多出 32px 空白。
+       同行等高改由外层 .col 的 d-flex + 默认 stretch 完成。 */
+    display: flex;
+    flex-direction: column;
+}
+
+.product-card-item .product-thumb {
+    display: block;
+    width: 100%;
+    aspect-ratio: 1 / 1;       /* 所有缩略图同高，对齐的关键 */
+    background: #fff;
+}
+
+.product-card-item .product-thumb img {
+    width: 100%;
+    height: 100%;
+    /* 产品图不裁主体；与首页热销卡片的 .product-img-wrapper img 保持一致 */
+    object-fit: contain;
+    display: block;
+}
+
+/* 截断必须放在内层 .product-card-title-text：它没有内边距，overflow 的裁剪
+   正好落在行边界上。若把 line-clamp 直接放在带 padding 的标题上，底部 padding
+   会把第三行露出来（实测：省略号在第 2 行，第 3 行仍被画出并裁成半截）。
+   另外 flex 子项会被压缩，标题高度不再由内容决定、裁剪位置随之漂移，
+   因此外层固定为 flex: 0 0 auto，不参与压缩。 */
+.product-card-item .product-card-title {
+    margin-top: auto;          /* 标题贴底 */
+    flex: 0 0 auto;            /* 不被 flex 压缩，保证裁剪位置稳定 */
+    padding: 1rem;
+    line-height: 1.5;
+    white-space: normal;
+    text-decoration: none;
+}
+
+.product-card-item .product-card-title-text {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;     /* 超过两行省略，避免长标题撑破卡片 */
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    min-height: 3em;           /* 预留两行：1 行与 2 行标题的卡片等高 */
+}
+
+/* 窄屏下列宽变小、每行字数变少，放开到三行，避免过多标题被省略号截断。
+   行数变化只影响该断点内的统一高度，不影响对齐。 */
+@media (max-width: 1199.98px) {
+    .product-card-item .product-card-title-text {
+        min-height: 4.5em;
+        -webkit-line-clamp: 3;
+    }
+}
+
 .alert-floating {
     position: fixed;
     top: 90px;
