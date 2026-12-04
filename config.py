@@ -15,6 +15,10 @@ PHOTO_EXTENSIONS = ('png', 'jpg', 'jpeg', 'gif', 'webp')
 
 class BaseConfig:
     HY_ADMIN_EMAIL = 'karen@hanyunmold.com'
+    # 仪表盘取用哪个站点的流量数据（与 tools/logstats.py 的 --site 一致）
+    HY_SITE_KEY = 'hanyun'
+    HY_NGINX_LOG = '/var/log/nginx/hanyunmold.access.log'
+    HY_SITE_HOSTS = ('hanyunmold.com', 'www.hanyunmold.com')
     HY_PRODUCT_PER_PAGE = 12
     HY_PHOTO_PER_PAGE = 12
     HY_MESSAGE_PER_PAGE = 15

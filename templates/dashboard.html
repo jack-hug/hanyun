@@ -1,0 +1,524 @@
+{% extends 'base.html' %}
+
+{% block title %}仪表盘{% endblock %}
+
+{% block content %}
+    <div class="section bg-white py-5 custom-container">
+        <div class="container-fluid">
+            <div class="row">
+                {% include '_slider_admin.html' %}
+                <div class="col-md-10">
+                    <div class="d-flex justify-content-between align-items-end mb-4">
+                        <div>
+                            <h4 class="mb-1">仪表盘</h4>
+                            <div class="text-muted small">
+                                数据来源：站内数据库 + nginx 访问日志{% if traffic_updated %} ·
+                                采集于 {{ traffic_updated.strftime('%m-%d %H:%M') }}{% endif %}
+                            </div>
+                        </div>
+                        <a href="{{ url_for('index') }}" target="_blank" class="btn btn-sm btn-outline-secondary">
+                            <i class="fa-solid fa-arrow-up-right-from-square"></i> 查看前台
+                        </a>
+                    </div>
+
+                    {% if not has_traffic %}
+                        <div class="alert alert-info py-2 small">
+                            尚无今日流量数据。日志采集脚本每 10 分钟运行一次，首次采集完成后此处会自动出现数字。
+                        </div>
+                    {% endif %}
+
+                    <div class="row g-3 mb-3">
+                        <div class="col-6 col-xl-3">
+                            <div class="dash-card">
+                                <div class="dash-label">今日访客</div>
+                                <div class="dash-value">{{ today_stat.uv }}</div>
+                                <div class="dash-sub">
+                                    {% if d_uv is not none %}
+                                        <span class="{{ 'dash-up' if d_uv >= 0 else 'dash-down' }}">
+                                            {{ '%+.0f'|format(d_uv) }}%
+                                        </span> 较昨日
+                                    {% else %}
+                                        昨日无数据
+                                    {% endif %}
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-6 col-xl-3">
+                            <div class="dash-card">
+                                <div class="dash-label">今日浏览</div>
+                                <div class="dash-value">{{ today_stat.human }}</div>
+                                <div class="dash-sub">
+                                    {% if d_human is not none %}
+                                        <span class="{{ 'dash-up' if d_human >= 0 else 'dash-down' }}">
+                                            {{ '%+.0f'|format(d_human) }}%
+                                        </span> 较昨日
+                                    {% else %}
+                                        页面浏览数
+                                    {% endif %}
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-6 col-xl-3">
+                            <div class="dash-card">
+                                <div class="dash-label">今日留言</div>
+                                <div class="dash-value">{{ today_messages }}</div>
+                                <div class="dash-sub">累计 {{ stats.messages }} 条</div>
+                            </div>
+                        </div>
+                        <div class="col-6 col-xl-3">
+                            <div class="dash-card">
+                                <div class="dash-label">今日 404</div>
+                                <div class="dash-value">{{ today_stat.s404 }}</div>
+                                <div class="dash-sub">404 请求 · 其中扫描 {{ today_stat.scan }}</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="row g-3 mb-3">
+                        <div class="col-lg-8">
+                            <div class="dash-card">
+                                <div class="d-flex justify-content-between align-items-center mb-3">
+                                    <div class="dash-title">近 7 日访问趋势</div>
+                                    <div class="dash-legend">
+                                        <span class="dash-dot dash-dot-a"></span>页面浏览（左轴）
+                                        <span class="dash-dot dash-dot-b ms-3"></span>独立访客（右轴）
+                                    </div>
+                                </div>
+                                <div class="dash-svg-wrap">
+                                    <svg viewBox="0 0 {{ chart.width }} {{ chart.height }}" width="100%"
+                                         role="img" aria-label="近 7 日页面浏览与独立访客趋势">
+                                        <line x1="{{ chart.pad_l }}" x2="{{ chart.right_x }}"
+                                              y1="{{ chart.pad_t }}" y2="{{ chart.pad_t }}"
+                                              stroke="#eef1f5" stroke-width="1"/>
+                                        <line x1="{{ chart.pad_l }}" x2="{{ chart.right_x }}"
+                                              y1="{{ chart.mid_y }}" y2="{{ chart.mid_y }}"
+                                              stroke="#eef1f5" stroke-width="1" stroke-dasharray="3 3"/>
+                                        <line x1="{{ chart.pad_l }}" x2="{{ chart.right_x }}"
+                                              y1="{{ chart.base_y }}" y2="{{ chart.base_y }}"
+                                              stroke="var(--bs-border-color)" stroke-width="1"/>
+                                        {% for b in chart.bars %}
+                                            <rect x="{{ b.x }}" y="{{ b.y }}" width="{{ b.w }}"
+                                                  height="{{ b.h }}" rx="3" fill="#3b6ef5" opacity="0.8">
+                                                <title>{{ b.label }}　页面浏览 {{ b.pv }}　访客 {{ b.uv }}</title>
+                                            </rect>
+                                        {% endfor %}
+                                        <polyline points="{{ chart.uv_points }}" fill="none"
+                                                  stroke="#f08c00" stroke-width="2"
+                                                  stroke-linejoin="round" stroke-linecap="round"/>
+                                        {% for b in chart.bars %}
+                                            <circle cx="{{ b.cx }}" cy="{{ b.uv_y }}" r="3"
+                                                    fill="#fff" stroke="#f08c00" stroke-width="2">
+                                                <title>{{ b.label }}　访客 {{ b.uv }}</title>
+                                            </circle>
+                                        {% endfor %}
+                                        {% for b in chart.bars %}
+                                            <text x="{{ b.cx }}" y="{{ chart.height - 8 }}" text-anchor="middle"
+                                                  font-size="10"
+                                                  fill="var(--bs-secondary-color)">{{ b.label }}</text>
+                                        {% endfor %}
+                                        <text x="{{ chart.pad_l - 6 }}" y="{{ chart.pad_t + 8 }}"
+                                              text-anchor="end" font-size="9"
+                                              fill="var(--bs-secondary-color)">{{ chart.pv_max }}</text>
+                                        <text x="{{ chart.pad_l - 6 }}" y="{{ chart.base_y }}"
+                                              text-anchor="end" font-size="9"
+                                              fill="var(--bs-secondary-color)">0</text>
+                                        <text x="{{ chart.right_x + 6 }}" y="{{ chart.pad_t + 8 }}"
+                                              text-anchor="start" font-size="9"
+                                              fill="#f08c00">{{ chart.uv_max }}</text>
+                                        <text x="{{ chart.right_x + 6 }}" y="{{ chart.base_y }}"
+                                              text-anchor="start" font-size="9"
+                                              fill="#f08c00">0</text>
+                                    </svg>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-lg-4">
+                            <div class="dash-card">
+                                <div class="dash-title mb-3">运行状态</div>
+                                <div class="dash-stat-row">
+                                    <span>磁盘</span>
+                                    <span class="dash-stat-val">
+                                        {% if system.disk_pct is not none %}
+                                            {{ system.disk_pct }}%
+                                            <small class="text-muted">（余 {{ system.disk_free }} GB）</small>
+                                        {% else %}—{% endif %}
+                                    </span>
+                                </div>
+                                <div class="dash-stat-row">
+                                    <span>内存</span>
+                                    <span class="dash-stat-val">
+                                        {% if system.mem_pct is not none %}{{ system.mem_pct }}%{% else %}—{% endif %}
+                                    </span>
+                                </div>
+                                <div class="dash-stat-row">
+                                    <span>系统负载</span>
+                                    <span class="dash-stat-val">
+                                        {% if system.load1 is not none %}{{ system.load1 }}{% else %}—{% endif %}
+                                    </span>
+                                </div>
+                                <div class="dash-stat-row">
+                                    <span>页面响应</span>
+                                    <span class="dash-stat-val">
+                                        {% if today_stat.rt %}{{ (today_stat.rt * 1000)|round|int }} ms{% else %}—{% endif %}
+                                    </span>
+                                </div>
+                                <div class="dash-stat-row border-0">
+                                    <span>非真人请求</span>
+                                    <span class="dash-stat-val">{{ today_stat.bot }}</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="row g-3 mb-3">
+                        <div class="col-lg-6">
+                            <div class="dash-card">
+                                <div class="dash-title mb-3">热门页面</div>
+                                {% if top_paths %}
+                                    {% set top_n = top_paths[0].n %}
+                                    {% for item in top_paths %}
+                                        <div class="dash-rank">
+                                            <div class="dash-rank-head">
+                                                <span class="dash-rank-name" title="{{ item.p }}">{{ item.p }}</span>
+                                                <span class="dash-rank-num">{{ item.n }}</span>
+                                            </div>
+                                            <div class="dash-track">
+                                                <div class="dash-fill" style="width: {{ item.n / top_n * 100 }}%"></div>
+                                            </div>
+                                        </div>
+                                    {% endfor %}
+                                {% else %}
+                                    <div class="text-muted small py-4 text-center">暂无数据</div>
+                                {% endif %}
+                            </div>
+                        </div>
+                        <div class="col-lg-6">
+                            <div class="dash-card">
+                                <div class="dash-title mb-3">外部来源</div>
+                                {% if top_refs %}
+                                    {% set ref_n = top_refs[0].n %}
+                                    {% for item in top_refs %}
+                                        <div class="dash-rank">
+                                            <div class="dash-rank-head">
+                                                <span class="dash-rank-name" title="{{ item.r }}">{{ item.r }}</span>
+                                                <span class="dash-rank-num">{{ item.n }}</span>
+                                            </div>
+                                            <div class="dash-track">
+                                                <div class="dash-fill dash-fill-b" style="width: {{ item.n / ref_n * 100 }}%"></div>
+                                            </div>
+                                        </div>
+                                    {% endfor %}
+                                {% else %}
+                                    <div class="text-muted small py-4 text-center">暂无外部跳转</div>
+                                {% endif %}
+                                <div class="dash-foot">仅统计站外跳转；直接访问与站内点击不计入</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="row g-3 mb-3">
+                        <div class="col-lg-6">
+                            <div class="dash-card">
+                                <div class="dash-title mb-3">热门产品</div>
+                                {% if top_products %}
+                                    <table class="table table-sm align-middle mb-0 dash-table">
+                                        <tbody>
+                                        {% for p in top_products %}
+                                            <tr>
+                                                <td style="width:52px">
+                                                    {% set photo = p.photos|first %}
+                                                    {% if photo %}
+                                                        <img src="{{ url_for('get_image', filename=photo.filename) }}"
+                                                             alt="" class="dash-thumb">
+                                                    {% else %}
+                                                        <div class="dash-thumb dash-thumb-empty"></div>
+                                                    {% endif %}
+                                                </td>
+                                                <td>
+                                                    <a href="{{ url_for('edit_product', product_id=p.id) }}"
+                                                       class="text-decoration-none">{{ p.name }}</a>
+                                                </td>
+                                                <td class="text-end text-muted small">{{ p.clicks or 0 }} 次</td>
+                                            </tr>
+                                        {% endfor %}
+                                        </tbody>
+                                    </table>
+                                {% else %}
+                                    <div class="text-muted small py-4 text-center">暂无产品</div>
+                                {% endif %}
+                            </div>
+                        </div>
+                        <div class="col-lg-6">
+                            <div class="dash-card">
+                                <div class="dash-title mb-3">最近留言</div>
+                                {% if recent_messages %}
+                                    {% for m in recent_messages %}
+                                        <div class="dash-msg">
+                                            <div class="d-flex justify-content-between">
+                                                <span class="fw-semibold">{{ m.name }}</span>
+                                                <span class="text-muted small">{{ m.timestamp.strftime('%m-%d %H:%M') }}</span>
+                                            </div>
+                                            <div class="text-muted small dash-msg-body">{{ m.content }}</div>
+                                        </div>
+                                    {% endfor %}
+                                {% else %}
+                                    <div class="text-muted small py-4 text-center">暂无留言</div>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="row g-3">
+                        <div class="col-lg-7">
+                            <div class="dash-card dash-center">
+                                <div class="dash-title mb-3">内容资产</div>
+                                <div class="row text-center g-2">
+                                    <div class="col-3">
+                                        <div class="dash-mini-val">{{ stats.products }}</div>
+                                        <div class="dash-label">产品</div>
+                                    </div>
+                                    <div class="col-3">
+                                        <div class="dash-mini-val">{{ stats.categories }}</div>
+                                        <div class="dash-label">分类</div>
+                                    </div>
+                                    <div class="col-3">
+                                        <div class="dash-mini-val">{{ stats.photos }}</div>
+                                        <div class="dash-label">图片</div>
+                                    </div>
+                                    <div class="col-3">
+                                        <div class="dash-mini-val">{{ stats.messages }}</div>
+                                        <div class="dash-label">留言</div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-lg-5">
+                            <div class="dash-card">
+                                <div class="dash-title mb-3">待处理</div>
+                                <div class="dash-stat-row">
+                                    <span>产品缺少图片</span>
+                                    <span class="dash-stat-val">{{ todo.no_photo }}</span>
+                                </div>
+                                <div class="dash-stat-row">
+                                    <span>产品缺少描述</span>
+                                    <span class="dash-stat-val">{{ todo.no_content }}</span>
+                                </div>
+                                <div class="dash-stat-row border-0">
+                                    <span>从未被点击</span>
+                                    <span class="dash-stat-val">{{ todo.zero_click }}</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+{% endblock %}
+
+{% block footer %}{% endblock %}
+
+{% block head %}
+    {{ super() }}
+    <style>
+        .dash-card {
+            border: 1px solid var(--bs-border-color);
+            border-radius: 12px;
+            padding: 1.15rem 1.25rem;
+            height: 100%;
+            background: #fff;
+        }
+
+        .dash-center {
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+        }
+
+        .dash-label {
+            font-size: .8rem;
+            color: var(--bs-secondary-color);
+            letter-spacing: .02em;
+        }
+
+        .dash-value {
+            font-size: 1.9rem;
+            font-weight: 600;
+            line-height: 1.2;
+            margin: .35rem 0 .2rem;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .dash-mini-val {
+            font-size: 1.35rem;
+            font-weight: 600;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .dash-sub {
+            font-size: .78rem;
+            color: var(--bs-secondary-color);
+        }
+
+        .dash-up { color: #198754; }
+
+        .dash-down { color: #dc3545; }
+
+        .dash-title {
+            font-size: .92rem;
+            font-weight: 600;
+        }
+
+        .dash-legend {
+            font-size: .75rem;
+            color: var(--bs-secondary-color);
+        }
+
+        .dash-dot {
+            display: inline-block;
+            width: 8px;
+            height: 8px;
+            border-radius: 2px;
+            margin-right: 4px;
+            vertical-align: middle;
+        }
+
+        .dash-dot-a, .dash-bar-a { background: #3b6ef5; }
+
+        .dash-dot-b, .dash-bar-b { background: #f08c00; }
+
+        .dash-svg-wrap svg { display: block; width: 100%; height: auto; }
+
+        .dash-chart {
+            display: flex;
+            align-items: flex-end;
+            gap: 10px;
+            height: 170px;
+            padding-top: 8px;
+        }
+
+        .dash-col {
+            flex: 1;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            justify-content: flex-end;
+            align-items: center;
+        }
+
+        .dash-bars {
+            display: flex;
+            align-items: flex-end;
+            justify-content: center;
+            gap: 3px;
+            width: 100%;
+            flex: 1;
+            border-bottom: 1px solid var(--bs-border-color);
+        }
+
+        .dash-bar {
+            width: 40%;
+            max-width: 22px;
+            border-radius: 3px 3px 0 0;
+            transition: height .3s ease;
+        }
+
+        .dash-col-uv {
+            font-size: .7rem;
+            color: #7a95e8;
+            margin-bottom: 3px;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .dash-col-label {
+            font-size: .72rem;
+            color: var(--bs-secondary-color);
+            margin-top: 6px;
+        }
+
+        .dash-stat-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: baseline;
+            padding: .45rem 0;
+            border-bottom: 1px solid var(--bs-border-color);
+            font-size: .86rem;
+        }
+
+        .dash-stat-val {
+            font-weight: 600;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .dash-rank { margin-bottom: .7rem; }
+
+        .dash-rank-head {
+            display: flex;
+            justify-content: space-between;
+            font-size: .8rem;
+            margin-bottom: 3px;
+        }
+
+        .dash-rank-name {
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            color: var(--bs-body-color);
+        }
+
+        .dash-rank-num {
+            color: var(--bs-secondary-color);
+            margin-left: 8px;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .dash-track {
+            height: 5px;
+            background: #f1f3f5;
+            border-radius: 3px;
+            overflow: hidden;
+        }
+
+        .dash-fill {
+            height: 100%;
+            background: #3b6ef5;
+            border-radius: 3px;
+        }
+
+        .dash-fill-b { background: #9bb4f7; }
+
+        .dash-thumb {
+            width: 42px;
+            height: 42px;
+            object-fit: contain;
+            border-radius: 6px;
+            background: #f8f9fa;
+        }
+
+        .dash-thumb-empty { border: 1px dashed var(--bs-border-color); }
+
+        .dash-table td { padding: .4rem .25rem; }
+
+        .dash-foot {
+            font-size: .72rem;
+            color: var(--bs-secondary-color);
+            border-top: 1px solid var(--bs-border-color);
+            padding-top: .55rem;
+            margin-top: .35rem;
+        }
+
+        .dash-msg {
+            padding: .5rem 0;
+            border-bottom: 1px solid var(--bs-border-color);
+        }
+
+        .dash-msg:last-child { border-bottom: 0; }
+
+        .dash-msg-body {
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            max-width: 100%;
+        }
+    </style>
+{% endblock %}
