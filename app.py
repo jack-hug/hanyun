@@ -706,8 +706,6 @@ def dashboard():
         'no_photo': Product.query.filter(~Product.photos.any()).count(),
         'no_content': Product.query.filter(
             Product.content.is_(None) | (Product.content == '')).count(),
-        'zero_click': Product.query.filter(
-            Product.clicks.is_(None) | (Product.clicks == 0)).count(),
     }
     day_start = datetime.combine(today, datetime.min.time())
 
@@ -745,10 +743,6 @@ PENDING_META = {
         'title': '产品缺少描述',
         'desc': '以下产品的详细描述为空，建议补充产品参数与工艺说明。',
     },
-    'zero_click': {
-        'title': '从未被点击',
-        'desc': '以下产品的点击量为 0 或尚未记录，可检查标题、图片与分类曝光。',
-    },
 }
 
 
@@ -765,8 +759,7 @@ def pending(kind):
         query = Product.query.filter(
             Product.content.is_(None) | (Product.content == ''))
     else:
-        query = Product.query.filter(
-            Product.clicks.is_(None) | (Product.clicks == 0))
+        abort(404)
     products = query.order_by(Product.id.desc()).all()
     return render_template('pending.html', meta=meta, kind=kind,
                            products=products, total=len(products))
