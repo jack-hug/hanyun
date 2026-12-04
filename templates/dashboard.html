@@ -299,13 +299,9 @@
                                     <span>产品缺少图片</span>
                                     <span class="dash-stat-val">{{ todo.no_photo }}{% if todo.no_photo %}<a href="{{ url_for('pending', kind='no_photo') }}" class="dash-todo-link">查看明细 <i class="fa-solid fa-arrow-right fa-xs"></i></a>{% endif %}</span>
                                 </div>
-                                <div class="dash-stat-row">
+                                <div class="dash-stat-row border-0">
                                     <span>产品缺少描述</span>
                                     <span class="dash-stat-val">{{ todo.no_content }}{% if todo.no_content %}<a href="{{ url_for('pending', kind='no_content') }}" class="dash-todo-link">查看明细 <i class="fa-solid fa-arrow-right fa-xs"></i></a>{% endif %}</span>
-                                </div>
-                                <div class="dash-stat-row border-0">
-                                    <span>从未被点击</span>
-                                    <span class="dash-stat-val">{{ todo.zero_click }}{% if todo.zero_click %}<a href="{{ url_for('pending', kind='zero_click') }}" class="dash-todo-link">查看明细 <i class="fa-solid fa-arrow-right fa-xs"></i></a>{% endif %}</span>
                                 </div>
                             </div>
                         </div>
