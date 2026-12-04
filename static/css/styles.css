@@ -216,35 +216,23 @@
     display: block;
 }
 
-/* 截断必须放在内层 .product-card-title-text：它没有内边距，overflow 的裁剪
-   正好落在行边界上。若把 line-clamp 直接放在带 padding 的标题上，底部 padding
-   会把第三行露出来（实测：省略号在第 2 行，第 3 行仍被画出并裁成半截）。
-   另外 flex 子项会被压缩，标题高度不再由内容决定、裁剪位置随之漂移，
-   因此外层固定为 flex: 0 0 auto，不参与压缩。 */
+/* 标题固定单行，不为个别长标题给所有卡片预留空白行：
+   文字放不下时由 products.html 的脚本按可用宽度等比缩小字号，
+   缩到 12px 下限仍放不下才显示省略号（text-overflow）。
+   外层用 flex: 0 0 auto —— flex 子项会被压缩，高度不由内容决定时裁剪位置会漂移。 */
 .product-card-item .product-card-title {
     margin-top: auto;          /* 标题贴底 */
-    flex: 0 0 auto;            /* 不被 flex 压缩，保证裁剪位置稳定 */
+    flex: 0 0 auto;
     padding: 1rem;
     line-height: 1.5;
-    white-space: normal;
     text-decoration: none;
 }
 
 .product-card-item .product-card-title-text {
-    display: -webkit-box;
-    -webkit-line-clamp: 2;     /* 超过两行省略，避免长标题撑破卡片 */
-    -webkit-box-orient: vertical;
+    display: block;
+    white-space: nowrap;       /* 单行，不换行 */
     overflow: hidden;
-    min-height: 3em;           /* 预留两行：1 行与 2 行标题的卡片等高 */
-}
-
-/* 窄屏下列宽变小、每行字数变少，放开到三行，避免过多标题被省略号截断。
-   行数变化只影响该断点内的统一高度，不影响对齐。 */
-@media (max-width: 1199.98px) {
-    .product-card-item .product-card-title-text {
-        min-height: 4.5em;
-        -webkit-line-clamp: 3;
-    }
+    text-overflow: ellipsis;   /* 缩到下限仍放不下时的兜底 */
 }
 
 .alert-floating {

@@ -60,7 +60,7 @@
                     <div class="row">
                         {% if products %}
                             {% for product in products %}
-                                <div class="col-lg-3 col-md-4 col-sm-6 my-2 d-flex">
+                                <div class="col-xxl-3 col-lg-4 col-sm-6 my-2 d-flex">
                                     <div class="card my-3 transition_style product-card-item w-100">
                                         <a href="{{ url_for('product', product_id=product.id) }}"
                                            class="light-move product-thumb">
@@ -86,4 +86,58 @@
             </div>
         </div>
     </section>
+{% endblock %}
+
+
+{% block scripts %}
+    {{ super() }}
+    <script>
+        // 产品标题固定单行：放不下时按可用宽度等比缩小字号，缩到下限仍放不下才用省略号。
+        // 这样不必为个别长标题给所有卡片预留一行空白。
+        (function () {
+            var MIN_PX = 12;      // 可读性下限
+            var SAFETY = 0.985;   // 留余量，避免 scrollWidth 取整后仍溢出 1px
+
+            function textWidth(el) {
+                // 用 Range 取文字实际宽度：scrollWidth 是整数，在高分屏上会把
+                // 刚好卡边的文本判成溢出，多出一个省略号。
+                var r = document.createRange();
+                r.selectNodeContents(el);
+                return r.getBoundingClientRect().width;
+            }
+
+            function fitTitles() {
+                var nodes = document.querySelectorAll('.product-card-title-text');
+                for (var i = 0; i < nodes.length; i++) {
+                    var el = nodes[i];
+                    el.style.fontSize = '';            // 先恢复基准字号再量，否则会越缩越小
+                    var base = parseFloat(getComputedStyle(el).fontSize) || 14;
+                    var avail = el.clientWidth;
+                    if (!avail) continue;
+                    var need = textWidth(el);
+                    if (need <= avail) continue;
+                    var size = base * avail / need * SAFETY;
+                    if (size < MIN_PX) size = MIN_PX;
+                    el.style.fontSize = size.toFixed(2) + 'px';
+                    // 取整与字体度量误差可能残留 1px，最多再压两轮
+                    var guard = 0;
+                    while (textWidth(el) > avail && size > MIN_PX && guard < 2) {
+                        size = Math.max(MIN_PX, size * 0.98);
+                        el.style.fontSize = size.toFixed(2) + 'px';
+                        guard++;
+                    }
+                }
+            }
+
+            fitTitles();
+            if (document.fonts && document.fonts.ready) {
+                document.fonts.ready.then(fitTitles);   // 字体加载后字宽会变，补算一次
+            }
+            var timer;
+            window.addEventListener('resize', function () {
+                clearTimeout(timer);
+                timer = setTimeout(fitTitles, 150);
+            });
+        })();
+    </script>
 {% endblock %}
