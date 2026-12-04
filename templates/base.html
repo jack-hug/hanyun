@@ -95,7 +95,7 @@
         <div class="col-md-4">
             <h4>Need more info? Write Us. </h4>
             <hr>
-            <form method="post">
+            <form method="post" action="{{ url_for('contact') }}">
                 {{ messageform.hidden_tag() }}
                 <div class="row">
                     <div class="col-md-6 col-sm-6 py-2">

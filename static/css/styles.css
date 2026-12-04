@@ -193,6 +193,51 @@
     transition: 1s ease;
 }
 
+/* ---------- 产品列表卡片（products.html）----------
+   原来图片写死 width:220px，而列宽随断点变化，配合 .light-move 的
+   overflow:hidden 会把图片右侧裁掉（1280 裁 32px、992 裁 66px、768 裁一半）。
+   改为图片区固定 1:1 自适应列宽，卡片等高 → 任意断点下缩略图与卡片底边都对齐。 */
+.product-card-item {
+    /* 不能写 height:100%：卡片自身有 my-3 外边距，100% 会把这段外边距
+       也算进高度，导致图片与标题之间多出 32px 空白。
+       同行等高改由外层 .col 的 d-flex + 默认 stretch 完成。 */
+    display: flex;
+    flex-direction: column;
+}
+
+.product-card-item .product-thumb {
+    display: block;
+    width: 100%;
+    aspect-ratio: 1 / 1;       /* 所有缩略图同高，对齐的关键 */
+    background: #fff;
+}
+
+.product-card-item .product-thumb img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;       /* 产品图不裁主体 */
+    display: block;
+}
+
+/* 标题固定单行，不为个别长标题给所有卡片预留空白行：
+   文字放不下时由 products.html 的脚本按可用宽度等比缩小字号，
+   缩到 12px 下限仍放不下才显示省略号（text-overflow）。
+   外层用 flex: 0 0 auto —— flex 子项会被压缩，高度不由内容决定时裁剪位置会漂移。 */
+.product-card-item .product-card-title {
+    margin-top: auto;          /* 标题贴底 */
+    flex: 0 0 auto;
+    padding: 1rem;
+    line-height: 1.5;
+    text-decoration: none;
+}
+
+.product-card-item .product-card-title-text {
+    display: block;
+    white-space: nowrap;       /* 单行，不换行 */
+    overflow: hidden;
+    text-overflow: ellipsis;   /* 缩到下限仍放不下时的兜底 */
+}
+
 .alert-floating {
     position: fixed;
     top: 90px;
