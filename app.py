@@ -1,13 +1,15 @@
+import json
 import mimetypes
 import os
 import shutil
 import uuid
-from datetime import datetime
+from datetime import datetime, date, timedelta
 
 import click
 from faker import Faker
 from flask import Flask, render_template, redirect, url_for, current_app, flash, request, send_from_directory
 from flask_sqlalchemy import SQLAlchemy
+from sqlalchemy.exc import OperationalError
 from flask_wtf import FlaskForm
 from flask_wtf.file import FileField, FileAllowed
 
@@ -188,6 +190,33 @@ class Category(db.Model):
     description = db.Column(db.Text())
 
     products = db.relationship('Product', backref='category')
+
+
+class TrafficDaily(db.Model):
+    """nginx 日志的按日聚合结果，由 tools/logstats.py 写入。
+
+    表结构与脚本内的 DDL 必须保持一致（脚本用原生 sqlite3 建表，
+    这里只是映射，不参与迁移）。
+    """
+    __tablename__ = 'traffic_daily'
+    id = db.Column(db.Integer, primary_key=True)
+    site = db.Column(db.String(20), index=True)
+    stat_date = db.Column(db.Date, index=True)
+    pv = db.Column(db.Integer, default=0)          # 全部请求（含静态资源）
+    page_pv = db.Column(db.Integer, default=0)     # 页面请求
+    human_pv = db.Column(db.Integer, default=0)    # 真人页面请求
+    uv = db.Column(db.Integer, default=0)          # 真人独立 IP
+    bot_req = db.Column(db.Integer, default=0)     # 爬虫/脚本/扫描
+    s404 = db.Column(db.Integer, default=0)
+    s5xx = db.Column(db.Integer, default=0)
+    scan_hits = db.Column(db.Integer, default=0)   # 漏洞探测次数
+    avg_rt = db.Column(db.Float, default=0)        # 真人页面平均响应秒数
+    top_paths = db.Column(db.Text)                 # JSON: [{p, n}]
+    top_refs = db.Column(db.Text)                  # JSON: [{r, n}]
+    updated_at = db.Column(db.DateTime)
+
+    __table_args__ = (db.UniqueConstraint('site', 'stat_date',
+                                          name='ux_traffic_site_date'),)
 
 
 class EditProductForm(FlaskForm):
@@ -561,6 +590,169 @@ def change_about_us():
         return redirect(url_for('change_about_us'))
     form.about_us.data = change_about_us.content
     return render_template('change_about_us.html', form=form, change_about_us=change_about_us)
+
+
+def _system_snapshot():
+    """采集磁盘/内存/负载。非 Linux 环境缺项为 None，模板按缺省显示。"""
+    snap = {'disk_pct': None, 'disk_free': None, 'mem_pct': None,
+            'mem_total': None, 'load1': None}
+    try:
+        du = shutil.disk_usage(os.path.abspath(os.sep))
+        snap['disk_pct'] = round(du.used / du.total * 100, 1)
+        snap['disk_free'] = round(du.free / 1024 ** 3, 1)
+    except OSError:
+        pass
+    try:
+        values = {}
+        with open('/proc/meminfo') as fh:
+            for line in fh:
+                key, _, rest = line.partition(':')
+                values[key] = int(rest.split()[0])
+        total, avail = values['MemTotal'], values['MemAvailable']
+        snap['mem_pct'] = round((total - avail) / total * 100, 1)
+        snap['mem_total'] = round(total / 1024 ** 2, 1)
+    except (OSError, KeyError, ValueError, IndexError):
+        pass
+    try:
+        snap['load1'] = round(os.getloadavg()[0], 2)
+    except (OSError, AttributeError):
+        pass
+    return snap
+
+
+def _build_trend_chart(trend, width=640, height=190):
+    """近 7 日趋势的 SVG 几何：PV 用柱（左轴），UV 用折线（右轴）。
+
+    两条序列量级通常相差 5~10 倍，同轴会把 UV 压成一条线，
+    所以 UV 走独立比例，由两个 y 轴标签分别说明。
+    """
+    pad_l, pad_r, pad_t, pad_b = 34, 34, 16, 26
+    plot_w = width - pad_l - pad_r
+    plot_h = height - pad_t - pad_b
+    count = len(trend) or 1
+    pv_max = max([t['human'] for t in trend] + [1])
+    uv_max = max([t['uv'] for t in trend] + [1])
+    pv_top = pv_max * 1.15
+    uv_top = uv_max * 1.15
+    slot = plot_w / count
+    bar_w = min(26.0, slot * 0.44)
+    bars = []
+    points = []
+    for i, t in enumerate(trend):
+        cx = pad_l + slot * (i + 0.5)
+        bh = plot_h * t['human'] / pv_top
+        uv_y = pad_t + plot_h - plot_h * t['uv'] / uv_top
+        bars.append({
+            'cx': round(cx, 1),
+            'x': round(cx - bar_w / 2, 1),
+            'y': round(pad_t + plot_h - bh, 1),
+            'w': round(bar_w, 1),
+            'h': round(max(bh, 1.5), 1),
+            'uv_y': round(uv_y, 1),
+            'label': t['label'],
+            'pv': t['human'],
+            'uv': t['uv'],
+        })
+        points.append('%s,%s' % (round(cx, 1), round(uv_y, 1)))
+    return {
+        'width': width, 'height': height,
+        'pad_l': pad_l, 'pad_r': pad_r, 'pad_t': pad_t, 'pad_b': pad_b,
+        'plot_w': round(plot_w, 1), 'plot_h': round(plot_h, 1),
+        'base_y': round(pad_t + plot_h, 1),
+        'mid_y': round(pad_t + plot_h / 2, 1),
+        'right_x': width - pad_r,
+        'bars': bars,
+        'uv_points': ' '.join(points),
+        'pv_max': pv_max, 'uv_max': uv_max,
+    }
+
+
+@app.route('/admin/dashboard')
+@login_required
+def dashboard():
+    """后台首页：访问概况 + 内容资产 + 运行状态。"""
+    site = current_app.config.get('HY_SITE_KEY', 'hmb')
+    today = date.today()
+    # 表由 tools/logstats.py 首次运行时创建；未采集前不应让页面 500
+    try:
+        rows = (TrafficDaily.query
+                .filter(TrafficDaily.site == site)
+                .order_by(TrafficDaily.stat_date.desc())
+                .limit(30).all())
+    except OperationalError:
+        db.session.rollback()
+        rows = []
+    by_date = {r.stat_date: r for r in rows}
+
+    def pack(row):
+        if row is None:
+            return {'human': 0, 'uv': 0, 'page': 0, 'pv': 0, 's404': 0,
+                    'scan': 0, 'rt': 0.0, 'bot': 0}
+        return {'human': row.human_pv, 'uv': row.uv, 'page': row.page_pv,
+                'pv': row.pv, 's404': row.s404, 'scan': row.scan_hits,
+                'rt': row.avg_rt or 0.0, 'bot': row.bot_req}
+
+    cur = by_date.get(today)
+    yest = by_date.get(today - timedelta(days=1))
+    today_stat = pack(cur)
+    yest_stat = pack(yest) if yest else None
+
+    def delta(now, before):
+        if not before:
+            return None
+        return round((now - before) / before * 100, 1)
+
+    trend = []
+    for offset in range(6, -1, -1):
+        d = today - timedelta(days=offset)
+        s = pack(by_date.get(d))
+        trend.append({'label': d.strftime('%m-%d'), 'human': s['human'], 'uv': s['uv']})
+    peak = max([t['human'] for t in trend] + [1])
+
+    def loads(text):
+        try:
+            return json.loads(text) if text else []
+        except (ValueError, TypeError):
+            return []
+
+    stats = {
+        'products': Product.query.count(),
+        'categories': Category.query.count(),
+        'photos': Photo.query.count(),
+        'messages': Message.query.count(),
+    }
+    todo = {
+        'no_photo': Product.query.filter(~Product.photos.any()).count(),
+        'no_content': Product.query.filter(
+            Product.content.is_(None) | (Product.content == '')).count(),
+        'zero_click': Product.query.filter(
+            Product.clicks.is_(None) | (Product.clicks == 0)).count(),
+    }
+    day_start = datetime.combine(today, datetime.min.time())
+
+    return render_template(
+        'dashboard.html',
+        today_stat=today_stat,
+        yest_stat=yest_stat,
+        d_human=delta(today_stat['human'], yest_stat['human']) if yest_stat else None,
+        d_uv=delta(today_stat['uv'], yest_stat['uv']) if yest_stat else None,
+        today_messages=Message.query.filter(Message.timestamp >= day_start).count(),
+        trend=trend,
+        chart=_build_trend_chart(trend),
+        trend_peak=peak,
+        top_paths=loads(cur.top_paths if cur else None),
+        top_refs=loads(cur.top_refs if cur else None),
+        top_products=(Product.query
+                      .filter(Product.clicks.isnot(None))
+                      .order_by(Product.clicks.desc())
+                      .limit(5).all()),
+        recent_messages=Message.query.order_by(Message.timestamp.desc()).limit(5).all(),
+        stats=stats,
+        todo=todo,
+        system=_system_snapshot(),
+        traffic_updated=cur.updated_at if cur else None,
+        has_traffic=cur is not None,
+    )
 
 
 @app.route('/admin/message', methods=['GET'])
