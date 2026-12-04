@@ -10,7 +10,7 @@ from flask_sqlalchemy import SQLAlchemy
 from flask_wtf import FlaskForm
 from flask_wtf.file import FileField, FileAllowed
 
-from config import config
+from config import config, PHOTO_EXTENSIONS
 from wtforms import StringField, PasswordField, BooleanField, SubmitField, TextAreaField, SelectField
 from wtforms.validators import DataRequired, Length, EqualTo, ValidationError
 from flask_wtf.csrf import CSRFProtect
@@ -21,6 +21,9 @@ from werkzeug.security import generate_password_hash, check_password_hash
 from flask_login import LoginManager, UserMixin, current_user, login_user, login_required, logout_user
 from flask_migrate import Migrate
 from flask_bootstrap import Bootstrap5
+from flask_limiter import Limiter
+from flask_limiter.util import get_remote_address
+from werkzeug.middleware.proxy_fix import ProxyFix
 
 from emails import send_new_message_email
 
@@ -29,6 +32,8 @@ from dotenv import load_dotenv
 load_dotenv('.flaskenv')
 
 app = Flask(__name__)
+# 部署在 nginx 之后：让 request.remote_addr/scheme/host 反映真实客户端
+app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
 
 app.config.from_object(config['production'])
 
@@ -40,6 +45,18 @@ moment = Moment(app)
 mail = Mail(app)
 migrate = Migrate(app, db)
 bootstrap = Bootstrap5(app)
+
+# 注意：app 只能作为关键字参数传入。位置传参会被当成 key_func，
+# 结果是 storage/app 全为 None，所有限流静默失效。
+limiter = Limiter(
+    app=app,
+    key_func=get_remote_address,
+    # 全站兜底阈值，仅用于拦截粗暴刷量；调高避免误伤真人访客与搜索引擎爬虫
+    default_limits=["5000 per day", "2000 per hour"],
+    storage_uri="memory://",
+    # 静态资源由 Flask 直接提供，不占用限流配额
+    default_limits_exempt_when=lambda: request.endpoint == "static"
+)
 
 login_manager = LoginManager(app)
 login_manager.login_view = 'login'
@@ -61,8 +78,13 @@ def random_filename(filename):  # 图片随机命名
 def save_uploaded_files(request_files, product):  # 封装上传图片函数
     photos = []
     for f in request_files.getlist('photos'):
-        if f.content_length > current_app.config['MAX_CONTENT_LENGTH']:
-            flash(f'文件 {f.filename} 过大，上传的文件大小不能超过3MB')
+        if not f or not f.filename:          # 未选文件的空槽位
+            continue
+        if not allowed_file(f.filename):     # 扩展名白名单，防止 .svg/.html 同源直出
+            flash(f'文件 {f.filename} 类型不支持，仅支持 png/jpg/jpeg/gif/webp')
+            continue
+        if f.content_length and f.content_length > current_app.config['HY_MAX_PHOTO_SIZE']:
+            flash(f'文件 {f.filename} 过大，单张不能超过3MB')
             continue
         filename = random_filename(f.filename)
         f.save(os.path.join(current_app.config['HY_UPLOAD_PATH'], filename))
@@ -170,7 +192,7 @@ class EditProductForm(FlaskForm):
     level = StringField('Level', validators=[Length(0, 200)])
     oem = StringField('OEM/ODM', validators=[Length(0, 200)])
     content = CKEditorField('Content')
-    photos = FileField('Product Photo:', validators=[FileAllowed(['jpg', 'png', 'gif'], '只能上传图片')])
+    photos = FileField('Product Photo:', validators=[FileAllowed(list(PHOTO_EXTENSIONS), '只能上传图片')])
     submit = SubmitField('Submit')
 
 
@@ -182,7 +204,7 @@ class AddProductForm(FlaskForm):
     level = StringField('Level', validators=[Length(0, 200)])
     oem = StringField('OEM/ODM', validators=[Length(0, 200)])
     content = CKEditorField('Content')
-    photos = FileField('Product Photo:', validators=[FileAllowed(['jpg', 'png', 'gif'], '只能上传图片')])
+    photos = FileField('Product Photo:', validators=[FileAllowed(list(PHOTO_EXTENSIONS), '只能上传图片')])
     submit = SubmitField('Submit')
 
 
@@ -355,8 +377,12 @@ def edit_product(product_id):
 @login_required
 def upload():
     f = request.files.get('upload')
+    if not f or not f.filename:
+        return upload_fail(message='No file uploaded!')
     if not allowed_file(f.filename):
         return upload_fail(message='File type not allowed!')
+    if f.content_length and f.content_length > current_app.config['HY_MAX_PHOTO_SIZE']:
+        return upload_fail(message='File is too large (max 3MB)!')
     filename = random_filename(f.filename)
     f.save(os.path.join(current_app.config['HY_UPLOAD_PATH'], filename))
     url = url_for('get_image', filename=filename)
@@ -397,10 +423,10 @@ def add_product():
     return render_template('add_product.html', form=form)
 
 
-@app.route('/delete_product/<int:product_id>', methods=['GET', 'POST'])  # 删除产品
+@app.route('/delete_product/<int:product_id>', methods=['POST'])  # 删除产品
 @login_required
 def delete_product(product_id):
-    product = Product.query.get(product_id)
+    product = db.get_or_404(Product, product_id)
     db.session.delete(product)
     db.session.commit()
     flash('删除成功.', 'success')
@@ -423,6 +449,9 @@ def get_image(filename):
 
 
 @app.route('/admin/login', methods=['GET', 'POST'])  # 登录
+# 只对 POST 计数：否则管理员打开登录页也消耗配额，会被自己锁住
+@limiter.limit("5 per minute", methods=["POST"])
+@limiter.limit("10 per 5 minutes", methods=["POST"])
 def login():
     if current_user.is_authenticated:
         return redirect(url_for('admin'))
@@ -450,6 +479,7 @@ def logout():
 
 
 @app.route('/admin/websiteinfo', methods=['GET', 'POST'])  # 网站信息
+@login_required
 def websiteinfo():
     websiteinfo = WebsiteInfo.query.first()
     form = WebsiteInfoForm()
@@ -478,7 +508,8 @@ def websiteinfo():
     return render_template('websiteinfo.html', form=form)
 
 
-@app.route('/admin/message', methods=['GET', 'POST'])
+@app.route('/admin/message', methods=['GET'])
+@login_required
 def message():
     page = request.args.get('page', 1, type=int)
     pagination = Message.query.order_by(Message.timestamp.desc()).paginate(page=page, per_page=current_app.config[
@@ -487,10 +518,10 @@ def message():
     return render_template('message.html', messages=messages, pagination=pagination)
 
 
-@app.route('/delete_message/<int:message_id>', methods=['GET', 'POST'])
+@app.route('/delete_message/<int:message_id>', methods=['POST'])
 @login_required
 def delete_message(message_id):
-    message = Message.query.get(message_id)
+    message = db.get_or_404(Message, message_id)
     db.session.delete(message)
     db.session.commit()
     flash('删除成功.', 'success')
@@ -498,10 +529,11 @@ def delete_message(message_id):
 
 
 @app.route('/admin/change_password', methods=['GET', 'POST'])
+@login_required
 def change_password():
     form = ChangePasswordForm()
     if form.validate_on_submit():
-        admin = Admin.query.get(current_user.id)
+        admin = db.session.get(Admin, current_user.id)
         if admin.validate_password(form.current_password.data):
             admin.set_password(form.new_password.data)
             db.session.commit()

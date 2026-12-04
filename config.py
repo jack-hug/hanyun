@@ -10,6 +10,9 @@ else:
     prefix = 'sqlite:////'
 
 
+# 唯一数据源：表单 FileAllowed 与 allowed_file() 都引用这里，避免两份白名单漂移
+PHOTO_EXTENSIONS = ('png', 'jpg', 'jpeg', 'gif', 'webp')
+
 class BaseConfig:
     HY_ADMIN_EMAIL = 'karen@hanyunmold.com'
     HY_PRODUCT_PER_PAGE = 12
@@ -20,7 +23,9 @@ class BaseConfig:
         os.mkdir(HY_UPLOAD_PATH)
 
     SECRET_KEY = os.getenv('SECRET_KEY')
-    MAX_CONTENT_LENGTH = 3 * 1024 * 1024
+    # 整请求上限（多图上传是总和）；单张限制见 HY_MAX_PHOTO_SIZE
+    MAX_CONTENT_LENGTH = 20 * 1024 * 1024
+    HY_MAX_PHOTO_SIZE = 3 * 1024 * 1024
 
     MAIL_SERVER = os.getenv('MAIL_SERVER')
     MAIL_USE_SSL = True
@@ -37,7 +42,7 @@ class BaseConfig:
     CKEDITOR_HEIGHT = 200
     CKEDITOR_FILE_UPLOADER = 'upload'  # ckeditor上传图片的函数
 
-    ALLOWED_EXTENSIONS = {'png', 'jpg', 'jpeg', 'gif'}
+    ALLOWED_EXTENSIONS = set(PHOTO_EXTENSIONS)
 class DevelopmentConfig(BaseConfig):
     WTF_CSRF_ENABLED = True
     SQLALCHEMY_DATABASE_URI = prefix + os.path.join(basedir, 'data-dev.db')
