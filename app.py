@@ -1,3 +1,4 @@
+import mimetypes
 import os
 import shutil
 import uuid
@@ -30,6 +31,10 @@ from emails import send_new_message_email
 from dotenv import load_dotenv
 
 load_dotenv('.flaskenv')
+
+# Python 的 mimetypes 不认识 .webp（3.9 / 3.12 均为 None），
+# 不注册的话静态图片会以 application/octet-stream 返回
+mimetypes.add_type('image/webp', '.webp')
 
 app = Flask(__name__)
 # 部署在 nginx 之后：让 request.remote_addr/scheme/host 反映真实客户端
@@ -262,12 +267,14 @@ class EditCategoryForm(FlaskForm):
 
 @app.context_processor
 def make_template_context():
+    # 不要在这里查 Message：这张表在线上有上万行，而模板里只有 message.html
+    # 用到 messages，且该处由路由单独传入（分页后的 15 条）。此前每请求全量
+    # 加载，导致连 /company 这种静态页也要 95ms。
     return dict(
         products=Product.query.order_by(Product.id.asc()).all(),
         about=About.query.order_by(About.timestamp.desc()).first(),
         advantages=Advantage.query.order_by(Advantage.id.asc()).all(),
         websiteinfo=WebsiteInfo.query.order_by(WebsiteInfo.id.desc()).first(),
-        messages=Message.query.order_by(Message.timestamp.desc()).all(),
         messageform=MessageForm(),
         categories=Category.query.order_by(Category.id.asc()).all(),
     )
